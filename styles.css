@@ -226,3 +226,9 @@ select { font: inherit; color: var(--bone); background: var(--deep); border: 1px
 @media (prefers-reduced-motion: reduce) { *, main { transition: none !important; animation: none !important; } }
 
 .tile:only-child { grid-column: 1 / -1; min-height: 6.5rem; }
+
+/* Live heart rate */
+.pulse { display: inline-block; padding: .3rem .8rem; border-radius: 999px; background: color-mix(in srgb, var(--rose) 16%, transparent); color: var(--rose); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sensor details { display: grid; }
+.sensor details > * + * { margin-bottom: .9rem; }
+.sensor button.quiet { justify-self: start; }

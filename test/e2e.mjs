@@ -39,6 +39,22 @@ const browser = await chromium.launch({ args: [
 ] });
 const shots = process.env.SHOTS;
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+await page.addInitScript(() => {
+  const ch = new EventTarget();
+  ch.startNotifications = async () => {
+    setInterval(() => {
+      ch.value = new DataView(Uint8Array.from([0x10, 70, 0x6d, 0x03]).buffer);
+      ch.dispatchEvent(new Event('characteristicvaluechanged'));
+    }, 200);
+  };
+  const device = new EventTarget();
+  device.name = 'Test Watch';
+  device.gatt = {
+    connect: async () => ({ getPrimaryService: async () => ({ getCharacteristic: async () => ch }) }),
+    disconnect() {},
+  };
+  Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => device }, configurable: true });
+});
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -147,6 +163,23 @@ try {
     await page.getByText('How wound up do you feel now?').waitFor({ timeout: 20000 });
     await page.getByRole('button', { name: 'Save' }).click();
   }
+
+  // Heart rate sensor (a fake one that sends 70 bpm with beat intervals)
+  await page.goto(`${base}/?fast#/`);
+  await page.getByText('Live heart rate from a watch or chest strap').click();
+  await page.getByRole('button', { name: 'Connect heart rate' }).click();
+  await page.getByText('live from Test Watch').waitFor();
+  await page.locator('[data-pulse]').filter({ hasText: '70 bpm' }).waitFor();
+  await shot('home-heart');
+  await page.locator('a[href="#/x/cold"]').click();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.locator('[data-pulse]').filter({ hasText: '70 bpm' }).waitFor();
+  await page.getByRole('button', { name: /^Start/ }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Heart rate went from 70 to 70 bpm.').waitFor();
+  await page.locator('a[href="#/"]').first().click();
+  await page.getByRole('button', { name: 'Disconnect' }).click();
+  await page.getByText('Live heart rate from a watch or chest strap').waitFor();
 
   await page.goto(`${base}/?fast#/progress`);
   await page.getByText('What works for you').waitFor();

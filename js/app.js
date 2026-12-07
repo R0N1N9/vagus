@@ -1,6 +1,7 @@
 import * as store from './store.js';
 import { EXERCISES, GROUPS, ROUTINES, withMic, timeHums } from './exercises.js';
 import { closeMic } from './mic.js';
+import { heart, connect, disconnect, onChange, bpmNow, hrvNow } from './heart.js';
 
 const app = document.getElementById('app');
 const fast = new URLSearchParams(location.search).has('fast'); // short goals, for testing
@@ -63,6 +64,17 @@ const cards = (xs) => `
   ${xs.some((x) => x.steps) ? `<div class="tiles">${xs.filter((x) => x.steps).map(tile).join('')}</div>` : ''}
   <div class="list">${xs.filter((x) => !x.steps).map(card).join('')}</div>`;
 
+// Live heart rate chip. Every element with data-pulse is kept up to date while a sensor is connected.
+const pulse = () => (heart.connected ? `<span class="pulse" data-pulse>${bpmNow() ?? '–'} bpm</span>` : '');
+let wasConnected = false;
+onChange(() => {
+  document.querySelectorAll('[data-pulse]').forEach((el) => { el.textContent = `${bpmNow() ?? '–'} bpm`; });
+  if (heart.connected !== wasConnected) {
+    wasConnected = heart.connected;
+    if (!location.hash || location.hash === '#/') home();
+  }
+});
+
 // Exercises suited to a state, with the ones that have worked best for this person first.
 function recommend(z) {
   const mine = Object.fromEntries(store.shifts().filter((s) => s.n >= 2).map((s) => [s.id, s.mean]));
@@ -93,6 +105,22 @@ function home() {
     <section>
       <div class="tiles">${ROUTINES.map(tile).join('')}</div>
     </section>
+    <section class="sensor">
+      ${heart.connected ? `
+      <p>${pulse()} <span class="note">live from ${heart.name}</span></p>
+      <button class="quiet" id="hr-off">Disconnect</button>` : `
+      <details>
+        <summary>Live heart rate from a watch or chest strap</summary>
+        ${heart.supported ? `
+        <p class="note">See your heart rate during every exercise and how far it drops. On a Garmin watch, turn on
+          Broadcast Heart Rate first (hold Menu, then Sensors &amp; Accessories, Wrist Heart Rate, Broadcast Heart Rate).
+          Chest straps connect as they are and also give heart rate variability.</p>
+        <button id="hr">Connect heart rate</button>
+        <p class="error" id="hr-err" hidden></p>` : `
+        <p class="note">This browser cannot reach Bluetooth sensors. It works in Chrome on Android or on a computer.
+          iPhone browsers do not allow it.</p>`}
+      </details>`}
+    </section>
     ${GROUPS.map((g) => `
     <section>
       <h2>${g}</h2>
@@ -102,6 +130,17 @@ function home() {
       Vagus is a practice tool, not a medical device. The calm level comes from your own answers and breath, not a direct
       measurement of the nerve. Stop any exercise that makes you dizzy or short of breath.
     </footer>`;
+  const on = app.querySelector('#hr'), off = app.querySelector('#hr-off');
+  if (off) off.onclick = disconnect;
+  if (on) on.onclick = async () => {
+    try { await connect(); }
+    catch (e) {
+      if (e.name === 'NotFoundError') return; // picker closed without choosing
+      const err = app.querySelector('#hr-err');
+      err.hidden = false;
+      err.textContent = 'Could not connect. Check the watch is broadcasting and not connected to another app, then try again.';
+    }
+  };
 }
 
 // ---------- Check-in ----------
@@ -146,6 +185,7 @@ function checkin() {
       <section class="hero">
         ${reading(calm, 'calm level')}
         <p class="note">${ZONE[z].advice}</p>
+        ${heart.connected ? `<p>${pulse()}${hrvNow() != null ? ` <span class="note">heart rate variability ${hrvNow()} ms over the last minute</span>` : ''}</p>` : ''}
       </section>
       <section>
         <h2>Best for you right now</h2>
@@ -164,6 +204,7 @@ function flow(def) {
   const recent = store.lastReading();
   let before = recent && Date.now() - recent.t < 5 * 60000 ? recent.calm : null;
   let long = hasLengths && !!store.get('long:' + def.id);
+  let hr0 = null, hr1 = null;
   const shell = (body, sub = '') => {
     app.innerHTML = `<header class="top"><a href="#/">Back</a></header><h1 class="title">${def.name}</h1>${sub}${body}`;
   };
@@ -195,13 +236,15 @@ function flow(def) {
 
   const practise = (i) => {
     const x = steps[i];
+    if (i === 0) hr0 = heart.connected ? bpmNow() : null;
     shell(`<div id="stage" class="stage"></div><button class="quiet" id="end">Finish early</button>`,
-      steps.length > 1 ? `<p class="note">Step ${i + 1} of ${steps.length}: ${x.name}</p>` : '');
+      `${steps.length > 1 ? `<p class="note">Step ${i + 1} of ${steps.length}: ${x.name}</p>` : ''}${heart.connected ? `<p>${pulse()}</p>` : ''}`);
     const stage = app.querySelector('#stage');
     let finished = false;
     const finish = (summary, all) => {
       if (finished) return;
       finished = true;
+      hr1 = heart.connected ? bpmNow() : null;
       teardown();
       const next = !all && i + 1 < steps.length;
       setTimeout(() => (next ? practise(i + 1) : post(steps.length > 1 && summary ? `${def.name} finished` : summary)), summary ? 900 : 0);
@@ -218,12 +261,13 @@ function flow(def) {
     app.querySelector('#save').onclick = () => {
       const after = 100 - app.querySelector('#post').value * 10;
       store.addReading(after, 'after');
-      store.addSession({ id: def.id, before, after, summary });
+      store.addSession({ id: def.id, before, after, summary, hr0, hr1 });
       const d = after - before;
       shell(`
         <section class="hero">
           ${reading(after, 'calm level')}
           <p class="cue">${d > 0 ? `Up ${d} points from when you started.` : d === 0 ? 'No change this time. That happens, and the practice still counts.' : `Down ${-d} points. If this one doesn't suit you today, try a simpler exercise.`}</p>
+          ${hr0 && hr1 ? `<p class="note">Heart rate went from ${hr0} to ${hr1} bpm.</p>` : ''}
         </section>
         <div class="row">
           <a class="button primary" href="#/">Done</a>
@@ -244,6 +288,7 @@ function progress() {
   const mean = (xs) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
   const thisWeek = mean(days.slice(7).filter((d) => d != null));
   const lastWeek = mean(days.slice(0, 7).filter((d) => d != null));
+  const hrDrop = mean(sessions.filter((x) => x.hr0 && x.hr1).map((x) => x.hr0 - x.hr1));
   app.innerHTML = `
     <header class="top"><a href="#/">Back</a></header><h1 class="title">Progress</h1>
     ${!have.length ? `<p class="cue">Nothing to show yet</p><p class="note">Check in or finish an exercise and your starting level for each day will appear here.</p><a class="button primary" href="#/checkin">Check in</a>` : `
@@ -257,6 +302,7 @@ function progress() {
     <section class="facts">
       <p><strong>${store.streak()}</strong> day${store.streak() === 1 ? '' : 's'} in a row</p>
       <p><strong>${sessions.length}</strong> exercise${sessions.length === 1 ? '' : 's'} finished</p>
+      ${hrDrop != null ? `<p><strong>${hrDrop > 0 ? '−' : hrDrop < 0 ? '+' : ''}${Math.abs(hrDrop)}</strong> bpm average heart rate change per exercise</p>` : ''}
       ${store.get('bestHum') ? `<p><strong>${store.get('bestHum').toFixed(1)} s</strong> longest hum</p>` : ''}
       ${store.get('bestBreath') ? `<p><strong>${store.get('bestBreath').toFixed(1)} s</strong> longest breath out</p>` : ''}
     </section>

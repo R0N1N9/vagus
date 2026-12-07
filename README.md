@@ -78,6 +78,13 @@ It then opens full-screen and works offline.
 **Progress.** Your starting level for each of the last 14 days, this week against last week, a streak,
 and a ranking of exercises by how much each one changes your level.
 
+## Live heart rate
+
+In Chrome on Android or a computer, the home screen can connect to any Bluetooth heart rate sensor. The app then
+shows live heart rate during exercises and records how far it moved in each session. A Garmin watch needs
+Broadcast Heart Rate turned on first. Chest straps also send beat-to-beat intervals, from which the app computes
+heart rate variability (RMSSD); most wrist watches send heart rate only. iPhone browsers cannot use Bluetooth.
+
 ## What the calm level is and is not
 
 Nothing in a phone can read the vagus nerve directly. Version 1 uses your own ratings plus how long you can
@@ -111,4 +118,5 @@ This is not a medical device and does not replace care for anxiety, trauma, or h
 - `sw.js`, `manifest.webmanifest`, `icons/` home-screen install and offline use
 - `fonts/` Cormorant and Figtree, bundled so the app looks the same offline (SIL Open Font License)
 - `js/app.js` screens: home, check-in, exercise flow, progress
+- `js/heart.js` Bluetooth heart rate sensors
 - `js/store.js` local storage, streaks, trends

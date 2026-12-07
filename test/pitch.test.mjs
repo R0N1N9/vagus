@@ -45,3 +45,21 @@ test('note maths', () => {
   assert.equal(Math.round(foldCents(1150)), -50);
   assert.equal(Math.round(foldCents(-1250)), -50);
 });
+
+import { parseHeartRate, rmssd } from '../js/heart.js';
+
+test('heart rate packets', () => {
+  const dv = (...b) => new DataView(Uint8Array.from(b).buffer);
+  assert.deepEqual(parseHeartRate(dv(0x00, 72)), { bpm: 72, rr: [] });
+  assert.deepEqual(parseHeartRate(dv(0x01, 0x2c, 0x01)), { bpm: 300, rr: [] });
+  // 8-bit rate, energy field skipped, two intervals of 1024/1024 s and 512/1024 s
+  assert.deepEqual(parseHeartRate(dv(0x18, 60, 9, 9, 0x00, 0x04, 0x00, 0x02)), { bpm: 60, rr: [1, 0.5] });
+});
+
+test('rmssd', () => {
+  const rr = Array.from({ length: 40 }, (_, i) => (i % 2 ? 0.82 : 0.8));
+  assert.ok(Math.abs(rmssd(rr) - 20) < 0.01);
+  assert.equal(rmssd([0.8, 0.82]), null); // too few beats
+  rr[10] = 1.6; // a missed beat is ignored
+  assert.ok(Math.abs(rmssd(rr) - 20) < 0.01);
+});
