@@ -32,16 +32,48 @@ are running hot, and voice training when you are settled.
 
 **Exercises**
 
-| Exercise | Feedback | Best when |
-| --- | --- | --- |
-| Double-breath sigh | Follow the circle | Overwhelmed |
-| Cold face reset | Timer | Overwhelmed |
-| Paced breathing (6 a minute) | Hold the circle as you breathe in; shows how closely you follow | Any time |
-| Long hum | Microphone times each hum against your own best | Unsettled or settled |
-| Hum tuner | Microphone; bubble rises when you go high, sinks when low; chime when you lock on | Unsettled or settled |
-| Siren glide | Same tuner with a slowly moving target | Settled |
+| Group | Exercise | Feedback | Best when |
+| --- | --- | --- | --- |
+| Fast relief | Double-breath sigh | Follow the circle | Overwhelmed |
+| Fast relief | Cold face reset | Timer | Overwhelmed |
+| Fast relief | Five senses | Tap as you notice each thing | Overwhelmed, spiralling |
+| Breath | Paced breathing | Hold the circle as you breathe in; scores how closely you follow. Pace is adjustable from 4.5 to 7 breaths a minute | Any time |
+| Breath | Straw breath | Microphone times each breath out against your best | Any time |
+| Breath | Box breathing | Follow the circle | Unsettled or settled |
+| Voice | Long hum | Microphone times each hum against your best | Unsettled or settled |
+| Voice | Hum tuner | Bubble rises when you go high, sinks when low; chime when you lock on; coaches longer hums | Unsettled or settled |
+| Voice | Siren glide | Same tuner with a slowly moving target | Settled |
+| Body | Side-to-side tapping | Tap the lit side; rhythm slows from 70 to 46 a minute; tones alternate between ears | Overwhelmed |
+| Body | Tense and release | Guided timer through six muscle groups | Unsettled or settled |
 
-Every exercise asks how wound up you feel before and after, so the app learns which ones actually move you.
+Most exercises have a quick and a full length. Two routines chain exercises with a single before-and-after
+rating: **Calm down now** (sigh, then paced breathing) and **Full reset** (sigh, paced breathing, hum, release).
+
+Every exercise asks how wound up you feel before and after, so the app learns which ones actually move you,
+and the check-in puts your best ones first.
+
+## How the exercises are tuned
+
+"Efficient" here means matching the settings that research found most effective, and then adapting to you:
+
+- Out-breaths are always longer than in-breaths, because the heart slows on the out-breath.
+- Paced breathing defaults to six breaths a minute, where heart rate variability peaks for most people, and lets
+  you pick your own pace since the best one varies by person.
+- The full sigh length is five minutes, the dose used in the Stanford trial.
+- Voice exercises ask for low notes and coach hum length as well as pitch, since the long out-breath does the work.
+- The check-in steers you to no-skill exercises when you are overwhelmed and saves precision tasks for calmer states.
+- Recommendations are re-ranked by your own before-and-after history.
+
+The one thing that would tune these properly to your body is a heart rate variability reading, which is next.
+
+## Install on a phone
+
+Host the folder over HTTPS (see below), open the address on your phone, then:
+
+- iPhone: Safari, Share, Add to Home Screen.
+- Android: Chrome, menu, Add to Home screen (or Install app).
+
+It then opens full-screen and works offline.
 
 **Progress.** Your starting level for each of the last 14 days, this week against last week, a streak,
 and a ranking of exercises by how much each one changes your level.
@@ -66,9 +98,8 @@ This is not a medical device and does not replace care for anxiety, trauma, or h
    and lets paced breathing show your heart rhythm following your breath.
 2. **Find your own breathing pace.** With HRV available, test 4.5 to 7 breaths a minute and keep the pace that
    produces the largest swing.
-3. **Install and offline.** Home-screen icon and offline use; reminders.
-4. **More exercises.** Gargling (detected by microphone), "voo" chest tone, guided muscle release, slow-exhale
-   counting, and a longer calm-down sequence that chains exercises by state.
+3. **Reminders** and a wrapped native app if Bluetooth on iPhone or store listing is wanted.
+4. **More exercises.** Gargling (detected by microphone), singing along to a slow melody, soft-gaze visuals.
 5. **Smarter recommendations.** Use the per-exercise history, time of day, and starting level to pick the first
    exercise for you.
 
@@ -76,6 +107,7 @@ This is not a medical device and does not replace care for anxiety, trauma, or h
 
 - `js/pitch.js` pitch detection (McLeod method) and note maths
 - `js/mic.js` microphone input and feedback sounds
-- `js/exercises.js` the six exercises
+- `js/exercises.js` the exercises and routines
+- `sw.js`, `manifest.webmanifest`, `icons/` home-screen install and offline use
 - `js/app.js` screens: home, check-in, exercise flow, progress
 - `js/store.js` local storage, streaks, trends

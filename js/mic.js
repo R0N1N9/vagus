@@ -36,13 +36,17 @@ export function listen() {
   return (last = r);
 }
 
-function ping(freq, at, secs, gain) {
+function ping(freq, at, secs, gain, pan = 0) {
   const c = audio(), o = c.createOscillator(), g = c.createGain();
   o.frequency.value = freq;
   g.gain.setValueAtTime(0, at);
   g.gain.linearRampToValueAtTime(gain, at + 0.02);
   g.gain.exponentialRampToValueAtTime(0.0001, at + secs);
-  o.connect(g).connect(c.destination);
+  if (pan && c.createStereoPanner) {
+    const sp = c.createStereoPanner();
+    sp.pan.value = pan;
+    o.connect(g).connect(sp).connect(c.destination);
+  } else o.connect(g).connect(c.destination);
   o.start(at);
   o.stop(at + secs + 0.05);
 }
@@ -60,3 +64,6 @@ export function playTone(freq, secs = 1.5) {
   ping(f, audio().currentTime, secs, 0.2);
   deafUntil = performance.now() + secs * 1000 + 150;
 }
+
+// Soft tick in the left (-1) or right (1) ear, for alternating-side tapping.
+export const tick = (side) => ping(side < 0 ? 196 : 247, audio().currentTime, 0.25, 0.08, side * 0.9);

@@ -1,11 +1,12 @@
 import * as store from './store.js';
-import { EXERCISES, withMic, timeHums } from './exercises.js';
+import { EXERCISES, GROUPS, ROUTINES, withMic, timeHums } from './exercises.js';
 import { closeMic } from './mic.js';
 
 const app = document.getElementById('app');
 const fast = new URLSearchParams(location.search).has('fast'); // short goals, for testing
 let cleanups = [];
 const ctxBase = () => ({ fast, onCleanup: (fn) => cleanups.push(fn) });
+const byId = (id) => EXERCISES.find((e) => e.id === id) ?? ROUTINES.find((r) => r.id === id);
 
 const zone = (calm) => (calm < 35 ? 'hot' : calm <= 65 ? 'mid' : 'settled');
 const ZONE = {
@@ -35,11 +36,23 @@ const slider = (id, q, lo = 'calm', hi = 'overwhelmed') => `
   </label>`;
 
 const card = (x) => `
-  <a class="exercise" href="#/x/${x.id}">
+  <a class="exercise" href="#/${x.steps ? 'r' : 'x'}/${x.id}">
     <strong>${x.name}</strong>
     <span>${x.blurb}</span>
-    <small>${x.sense}, ${x.time}</small>
+    <small>${x.steps ? `${x.steps.length} exercises in a row, ${x.time}` : `${x.sense}, ${x.times.join(' or ')}`}</small>
   </a>`;
+
+// Exercises suited to a state, with the ones that have worked best for this person first.
+function recommend(z) {
+  const mine = Object.fromEntries(store.shifts().filter((s) => s.n >= 2).map((s) => [s.id, s.mean]));
+  const fits = EXERCISES.filter((x) => x.for.includes(z));
+  const ranked = fits
+    .map((x, i) => ({ x, score: (mine[x.id] ?? 0) + (x.for[0] === z ? 5 : 0) - i * 0.01 }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((r) => r.x);
+  return z === 'hot' ? [ROUTINES[0], ...ranked] : z === 'mid' ? [...ranked, ROUTINES[1]] : ranked;
+}
 
 // ---------- Home ----------
 
@@ -61,13 +74,18 @@ function home() {
         <p class="note">Check in to see where your nervous system is right now and what will help most.</p>`}
       <div class="row">
         <a class="button primary" href="#/checkin">Check in</a>
-        <a class="button urgent" href="#/x/sigh">Calm down now</a>
+        <a class="button urgent" href="#/r/down">Calm down now</a>
       </div>
     </section>
     <section>
-      <h2>Exercises</h2>
-      <div class="list">${EXERCISES.map(card).join('')}</div>
+      <h2>Routines</h2>
+      <div class="list">${ROUTINES.map(card).join('')}</div>
     </section>
+    ${GROUPS.map((g) => `
+    <section>
+      <h2>${g}</h2>
+      <div class="list">${EXERCISES.filter((x) => x.group === g).map(card).join('')}</div>
+    </section>`).join('')}
     <footer class="note">
       Vagus is a practice tool, not a medical device. The calm level comes from your own answers and breath, not a direct
       measurement of the nerve. Stop any exercise that makes you dizzy or short of breath.
@@ -110,6 +128,7 @@ function checkin() {
     calm = Math.round(calm);
     store.addReading(calm, 'checkin');
     const z = zone(calm);
+    teardown();
     app.innerHTML = `
       <header class="top"><a href="#/">Home</a></header>
       <section class="status">
@@ -118,48 +137,63 @@ function checkin() {
         <p class="cue">${ZONE[z].advice}</p>
       </section>
       <h2>Best for you right now</h2>
-      <div class="list">${EXERCISES.filter((x) => x.for[0] === z || (x.for.includes(z) && x.id !== 'siren')).slice(0, 3).map(card).join('')}</div>`;
+      <div class="list">${recommend(z).map(card).join('')}</div>`;
   };
 }
 
-// ---------- One exercise: before → practice → after → result ----------
+// ---------- One exercise or routine: before → practice → after → result ----------
 
-function exercise(id) {
-  const x = EXERCISES.find((e) => e.id === id);
-  if (!x) return home();
+function flow(def) {
+  if (!def) return home();
+  const steps = def.steps ? def.steps.map(byId) : [def];
+  const hasLengths = !def.steps && def.times.length > 1;
   const recent = store.lastReading();
   let before = recent && Date.now() - recent.t < 5 * 60000 ? recent.calm : null;
-  const shell = (body) => {
-    app.innerHTML = `<header class="top"><a href="#/">Back</a><h2>${x.name}</h2></header>${body}`;
+  let long = hasLengths && !!store.get('long:' + def.id);
+  const shell = (body, sub = '') => {
+    app.innerHTML = `<header class="top"><a href="#/">Back</a><h2>${def.name}</h2></header>${sub}${body}`;
   };
 
   const pre = () => {
     shell(`
-      <p class="cue">${x.blurb}</p>
-      <details><summary>Why this works</summary><p class="note">${x.why}</p></details>
+      <p class="cue">${def.blurb}</p>
+      ${def.why ? `<details><summary>Why this works</summary><p class="note">${def.why}</p></details>` : `
+      <ol class="steps">${steps.map((s) => `<li>${s.name}, ${s.times[0]}</li>`).join('')}</ol>`}
+      ${hasLengths ? `
+      <fieldset class="lengths">
+        <legend>Length</legend>
+        ${def.times.map((t, i) => `<label><input type="radio" name="len" value="${i}" ${+long === i ? 'checked' : ''}><span>${i ? 'Full' : 'Quick'}, ${t}</span></label>`).join('')}
+      </fieldset>` : ''}
       ${before == null ? slider('pre', 'How wound up do you feel right now?') : ''}
       <button class="primary" id="start">Begin</button>`);
     app.querySelector('#start').onclick = () => {
+      if (hasLengths) {
+        long = app.querySelector('[name=len]:checked').value === '1';
+        store.set('long:' + def.id, long);
+      }
       if (before == null) {
         before = 100 - app.querySelector('#pre').value * 10;
         store.addReading(before, 'before');
       }
-      practise();
+      practise(0);
     };
   };
 
-  const practise = () => {
-    shell(`<div id="stage" class="stage"></div><button class="quiet" id="end">Finish early</button>`);
+  const practise = (i) => {
+    const x = steps[i];
+    shell(`<div id="stage" class="stage"></div><button class="quiet" id="end">Finish early</button>`,
+      steps.length > 1 ? `<p class="note">Step ${i + 1} of ${steps.length}: ${x.name}</p>` : '');
     const stage = app.querySelector('#stage');
     let finished = false;
-    const finish = (summary) => {
+    const finish = (summary, all) => {
       if (finished) return;
       finished = true;
       teardown();
-      setTimeout(() => post(summary), summary ? 900 : 0);
+      const next = !all && i + 1 < steps.length;
+      setTimeout(() => (next ? practise(i + 1) : post(steps.length > 1 && summary ? `${def.name} finished` : summary)), summary ? 900 : 0);
     };
-    app.querySelector('#end').onclick = () => finish(null);
-    x.run(stage, { ...ctxBase(), done: finish });
+    app.querySelector('#end').onclick = () => finish(null, true);
+    x.run(stage, { ...ctxBase(), long, done: finish });
   };
 
   const post = (summary) => {
@@ -170,7 +204,7 @@ function exercise(id) {
     app.querySelector('#save').onclick = () => {
       const after = 100 - app.querySelector('#post').value * 10;
       store.addReading(after, 'after');
-      store.addSession({ id, before, after, summary });
+      store.addSession({ id: def.id, before, after, summary });
       const d = after - before;
       shell(`
         <section class="status">
@@ -182,7 +216,7 @@ function exercise(id) {
           <a class="button primary" href="#/">Done</a>
           <button id="more">Go again</button>
         </div>`);
-      app.querySelector('#more').onclick = () => { before = after; practise(); };
+      app.querySelector('#more').onclick = () => { before = after; practise(0); };
     };
   };
 
@@ -211,12 +245,13 @@ function progress() {
       <p><strong>${store.streak()}</strong> day${store.streak() === 1 ? '' : 's'} in a row</p>
       <p><strong>${sessions.length}</strong> exercise${sessions.length === 1 ? '' : 's'} finished</p>
       ${store.get('bestHum') ? `<p><strong>${store.get('bestHum').toFixed(1)} s</strong> longest hum</p>` : ''}
+      ${store.get('bestBreath') ? `<p><strong>${store.get('bestBreath').toFixed(1)} s</strong> longest breath out</p>` : ''}
     </section>
     ${shifts.length ? `
     <section>
       <h2>What works for you</h2>
-      <p class="note">Average change in your calm level after each exercise.</p>
-      <ul class="shifts">${shifts.map((s) => `<li><span>${EXERCISES.find((e) => e.id === s.id)?.name ?? s.id}</span><strong>${Math.round(s.mean) > 0 ? '+' : ''}${Math.round(s.mean)}</strong><small>${s.n} time${s.n === 1 ? '' : 's'}</small></li>`).join('')}</ul>
+      <p class="note">Average change in your calm level after each one. Check-in recommendations put your best ones first.</p>
+      <ul class="shifts">${shifts.map((s) => `<li><span>${byId(s.id)?.name ?? s.id}</span><strong>${Math.round(s.mean) > 0 ? '+' : ''}${Math.round(s.mean)}</strong><small>${s.n} time${s.n === 1 ? '' : 's'}</small></li>`).join('')}</ul>
     </section>` : ''}`}
     <button class="quiet" id="reset">Erase all my data</button>`;
   app.querySelector('#reset').onclick = () => { if (confirm('Erase every reading and session stored on this device?')) store.reset(); };
@@ -235,9 +270,13 @@ function route() {
   const [, a, b] = location.hash.split('/');
   if (a === 'checkin') checkin();
   else if (a === 'progress') progress();
-  else if (a === 'x') exercise(b);
+  else if (a === 'x') flow(EXERCISES.find((e) => e.id === b));
+  else if (a === 'r') flow(ROUTINES.find((r) => r.id === b));
   else home();
   scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
 route();
+
+// Offline support once installed. Needs HTTPS (or localhost), as the microphone does.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js');

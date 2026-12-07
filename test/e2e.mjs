@@ -9,7 +9,7 @@ import { join, extname } from 'node:path';
 import assert from 'node:assert/strict';
 
 const root = new URL('..', import.meta.url).pathname;
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = createServer(async (req, res) => {
   const path = req.url.split('?')[0];
   try {
@@ -99,8 +99,48 @@ try {
   await page.getByText(/In step with the pace \d+%/).waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Save' }).click();
 
-  // Sigh and cold run to the end
-  for (const id of ['sigh', 'cold']) {
+  // Straw breath: times each burst of sound
+  await page.goto(`${base}/?fast#/x/exhale`);
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Turn on microphone' }).click();
+  await page.getByText(/Longest breath out 3\.\d s/).waitFor({ timeout: 20000 });
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  // Side-to-side tapping with the arrow keys
+  await page.goto(`${base}/?fast#/x/tap`);
+  await page.getByText('Full, 3 min').click();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
+  for (let i = 0; i < 12; i++) {
+    const lit = await page.locator('.pads .lit').getAttribute('id').catch(() => null);
+    if (lit) await page.keyboard.press(lit === 'L' ? 'ArrowLeft' : 'ArrowRight');
+    if (i === 3) await shot('tap');
+    await page.waitForTimeout(300);
+  }
+  await page.getByText(/In rhythm on \d+% of taps/).waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  // Five senses: 15 taps
+  await page.goto(`${base}/?fast#/x/ground`);
+  await page.getByRole('button', { name: 'Begin' }).click();
+  for (let i = 0; i < 15; i++) await page.getByRole('button', { name: /Found one|Done/ }).click();
+  await page.getByText('How wound up do you feel now?').waitFor();
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  // A routine runs its steps back to back with one rating
+  await page.goto(`${base}/?fast#/`);
+  await page.getByRole('link', { name: 'Calm down now', exact: true }).click();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByText('Step 1 of 2: Double-breath sigh').waitFor();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByText('Step 2 of 2: Paced breathing').waitFor({ timeout: 20000 });
+  await shot('routine');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByText('Calm down now finished').waitFor({ timeout: 20000 });
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  // The guided-timer exercises run to the end
+  for (const id of ['sigh', 'cold', 'box', 'release']) {
     await page.goto(`${base}/?fast#/x/${id}`);
     await page.getByRole('button', { name: 'Begin' }).click();
     await page.getByRole('button', { name: /^Start/ }).click();
@@ -113,6 +153,18 @@ try {
   await shot('progress');
   await page.goto(`${base}/?fast#/`);
   await shot('home');
+  await shot('home-top');
+  await page.screenshot({ path: shots ? join(shots, 'home-full.png') : undefined, fullPage: true });
+
+  // Installed copy opens with no network
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.getByRole('link', { name: 'Check in' }).waitFor();
+  await page.goto(`${base}/?fast#/x/sigh`);
+  await page.getByRole('button', { name: 'Begin' }).waitFor();
+  await page.context().setOffline(false);
   assert.deepEqual(errors, []);
   console.log('e2e ok');
 } finally {
