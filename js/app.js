@@ -23,10 +23,20 @@ function ago(t) {
   return `${Math.round(m / 1440)} d ago`;
 }
 
-const level = (calm) => `
-  <div class="level ${zone(calm)}" role="img" aria-label="Calm level ${calm} out of 100">
-    <i style="width:${calm}%"></i>
-  </div>`;
+const ICONS = {
+  mic: '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/>',
+  touch: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8.5" stroke-dasharray="2 3.3"/>',
+  guide: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+};
+const iconFor = (x) => (x.sense.startsWith('Listens') ? 'mic' : /Touch|Tap/.test(x.sense) ? 'touch' : 'guide');
+
+// The reading: big numeral, state, and a track with a bead of light at the level.
+function reading(calm, label) {
+  document.body.dataset.zone = zone(calm);
+  return `
+    <p class="reading"><span class="num">${calm}</span><span class="of"><b>${ZONE[zone(calm)].name}</b>${label}</span></p>
+    <div class="track ${zone(calm)}" style="--at:${calm}%" role="img" aria-label="Calm level ${calm} out of 100"><i></i></div>`;
+}
 
 const slider = (id, q, lo = 'calm', hi = 'overwhelmed') => `
   <label class="dial">
@@ -35,12 +45,23 @@ const slider = (id, q, lo = 'calm', hi = 'overwhelmed') => `
     <span class="ends"><span>${lo}</span><span>${hi}</span></span>
   </label>`;
 
-const card = (x) => `
-  <a class="exercise" href="#/${x.steps ? 'r' : 'x'}/${x.id}">
-    <strong>${x.name}</strong>
-    <span>${x.blurb}</span>
-    <small>${x.steps ? `${x.steps.length} exercises in a row, ${x.time}` : `${x.sense}, ${x.times.join(' or ')}`}</small>
+const tile = (r) => `
+  <a class="tile ${r.id === 'down' ? 'urgent' : ''}" href="#/r/${r.id}">
+    <strong>${r.name}</strong>
+    <small>${r.steps.length} exercises, ${r.time}</small>
   </a>`;
+
+const card = (x) => (x.steps ? tile(x) : `
+  <a class="exercise" href="#/x/${x.id}">
+    <span class="ico" title="${x.sense}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[iconFor(x)]}</svg></span>
+    <span class="body"><strong>${x.name}</strong><span>${x.blurb}</span></span>
+    <small>${x.times[0]}</small>
+  </a>`);
+
+// Recommendations mix routines (tiles) and exercises (rows).
+const cards = (xs) => `
+  ${xs.some((x) => x.steps) ? `<div class="tiles">${xs.filter((x) => x.steps).map(tile).join('')}</div>` : ''}
+  <div class="list">${xs.filter((x) => !x.steps).map(card).join('')}</div>`;
 
 // Exercises suited to a state, with the ones that have worked best for this person first.
 function recommend(z) {
@@ -63,23 +84,14 @@ function home() {
       <h1>Vagus</h1>
       <a href="#/progress">Progress</a>
     </header>
-    <section class="status">
-      ${r ? `
-        <p class="big">${r.calm}<span> calm level, ${ZONE[zone(r.calm)].name.toLowerCase()}</span></p>
-        ${level(r.calm)}
-        <p class="note">Read ${ago(r.t)}</p>`
-      : `
-        <p class="cue">No reading yet</p>
-        ${level(0)}
-        <p class="note">Check in to see where your nervous system is right now and what will help most.</p>`}
-      <div class="row">
-        <a class="button primary" href="#/checkin">Check in</a>
-        <a class="button urgent" href="#/r/down">Calm down now</a>
-      </div>
+    <section class="hero">
+      ${r ? reading(r.calm, `calm level, read ${ago(r.t)}`) : `
+        <p class="cue">See where your nervous system is right now</p>
+        <p class="note">A one-minute check-in gives you a calm level and picks the exercises that will help most.</p>`}
+      <a class="button primary" href="#/checkin">Check in</a>
     </section>
     <section>
-      <h2>Routines</h2>
-      <div class="list">${ROUTINES.map(card).join('')}</div>
+      <div class="tiles">${ROUTINES.map(tile).join('')}</div>
     </section>
     ${GROUPS.map((g) => `
     <section>
@@ -97,7 +109,7 @@ function home() {
 function checkin() {
   app.innerHTML = `
     <header class="top"><a href="#/">Back</a></header>
-    <h2>How is your body right now?</h2>
+    <h1 class="title">How is your body right now?</h1>
     <p class="note">Answer quickly. Your first sense is the accurate one.</p>
     ${slider('q1', 'Heart', 'slow and steady', 'pounding')}
     ${slider('q2', 'Breath', 'low and easy', 'tight or fast')}
@@ -131,13 +143,15 @@ function checkin() {
     teardown();
     app.innerHTML = `
       <header class="top"><a href="#/">Home</a></header>
-      <section class="status">
-        <p class="big">${calm}<span> calm level, ${ZONE[z].name.toLowerCase()}</span></p>
-        ${level(calm)}
-        <p class="cue">${ZONE[z].advice}</p>
+      <section class="hero">
+        ${reading(calm, 'calm level')}
+        <p class="note">${ZONE[z].advice}</p>
       </section>
-      <h2>Best for you right now</h2>
-      <div class="list">${recommend(z).map(card).join('')}</div>`;
+      <section>
+        <h2>Best for you right now</h2>
+        ${cards(recommend(z))}
+      </section>`;
+    scrollTo(0, 0);
   };
 }
 
@@ -151,12 +165,12 @@ function flow(def) {
   let before = recent && Date.now() - recent.t < 5 * 60000 ? recent.calm : null;
   let long = hasLengths && !!store.get('long:' + def.id);
   const shell = (body, sub = '') => {
-    app.innerHTML = `<header class="top"><a href="#/">Back</a><h2>${def.name}</h2></header>${sub}${body}`;
+    app.innerHTML = `<header class="top"><a href="#/">Back</a></header><h1 class="title">${def.name}</h1>${sub}${body}`;
   };
 
   const pre = () => {
     shell(`
-      <p class="cue">${def.blurb}</p>
+      <p>${def.blurb}</p>
       ${def.why ? `<details><summary>Why this works</summary><p class="note">${def.why}</p></details>` : `
       <ol class="steps">${steps.map((s) => `<li>${s.name}, ${s.times[0]}</li>`).join('')}</ol>`}
       ${hasLengths ? `
@@ -207,9 +221,8 @@ function flow(def) {
       store.addSession({ id: def.id, before, after, summary });
       const d = after - before;
       shell(`
-        <section class="status">
-          <p class="big">${after}<span> calm level</span></p>
-          ${level(after)}
+        <section class="hero">
+          ${reading(after, 'calm level')}
           <p class="cue">${d > 0 ? `Up ${d} points from when you started.` : d === 0 ? 'No change this time. That happens, and the practice still counts.' : `Down ${-d} points. If this one doesn't suit you today, try a simpler exercise.`}</p>
         </section>
         <div class="row">
@@ -232,10 +245,10 @@ function progress() {
   const thisWeek = mean(days.slice(7).filter((d) => d != null));
   const lastWeek = mean(days.slice(0, 7).filter((d) => d != null));
   app.innerHTML = `
-    <header class="top"><a href="#/">Back</a><h2>Progress</h2></header>
+    <header class="top"><a href="#/">Back</a></header><h1 class="title">Progress</h1>
     ${!have.length ? `<p class="cue">Nothing to show yet</p><p class="note">Check in or finish an exercise and your starting level for each day will appear here.</p><a class="button primary" href="#/checkin">Check in</a>` : `
-    <section class="status">
-      <p class="big">${thisWeek ?? '–'}<span> average starting level this week${lastWeek != null && thisWeek != null ? `, ${thisWeek >= lastWeek ? 'up' : 'down'} ${Math.abs(thisWeek - lastWeek)} on last week` : ''}</span></p>
+    <section class="hero">
+      <p class="reading"><span class="num">${thisWeek ?? '–'}</span><span class="of"><b>${lastWeek != null && thisWeek != null ? `${thisWeek >= lastWeek ? 'Up' : 'Down'} ${Math.abs(thisWeek - lastWeek)} on last week` : 'This week'}</b>average starting level</span></p>
       <div class="chart" role="img" aria-label="Starting calm level for each of the last 14 days">
         ${days.map((d) => `<i style="height:${d ?? 0}%" class="${d == null ? 'none' : zone(d)}" title="${d == null ? 'No reading' : Math.round(d)}"></i>`).join('')}
       </div>

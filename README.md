@@ -109,5 +109,6 @@ This is not a medical device and does not replace care for anxiety, trauma, or h
 - `js/mic.js` microphone input and feedback sounds
 - `js/exercises.js` the exercises and routines
 - `sw.js`, `manifest.webmanifest`, `icons/` home-screen install and offline use
+- `fonts/` Cormorant and Figtree, bundled so the app looks the same offline (SIL Open Font License)
 - `js/app.js` screens: home, check-in, exercise flow, progress
 - `js/store.js` local storage, streaks, trends

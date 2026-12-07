@@ -140,7 +140,7 @@ export function timeHums(stage, ctx, { count, onDone, breath = false }) {
       ? 'Breathe in through your nose. Then blow out slowly through pursed lips, as if through a straw, close to the phone.'
       : 'Breathe in through your nose, then hum low with your lips closed for as long as is comfortable'}</p>
     <div class="bar tall"><i id="fill"></i></div>
-    <p class="note"><span id="secs">0.0</span> s <span id="goal">· aim for ${goal} s</span></p>
+    <p class="note"><span id="secs">0.0</span> s<span id="goal">, aim for ${goal} s</span></p>
     <ol class="hums" id="hums"></ol>`;
   const $ = (s) => stage.querySelector(s);
   const fill = $('#fill'), secs = $('#secs'), list = $('#hums'), cue = $('#cue');
@@ -168,7 +168,7 @@ export function timeHums(stage, ctx, { count, onDone, breath = false }) {
         list.insertAdjacentHTML('beforeend', `<li style="--w:${Math.min(100, (cur / 30) * 100)}%"><span>${cur.toFixed(1)} s</span></li>`);
         cue.textContent = done.length < count ? 'Breathe in slowly through your nose, then go again' : 'Done';
         goal = Math.max(8, Math.min(30, Math.round(Math.max(...done))));
-        stage.querySelector('#goal').textContent = `· aim for ${goal} s`;
+        stage.querySelector('#goal').textContent = `, aim for ${goal} s`;
       }
       cur = 0; gap = 0; rang = false;
       if (done.length >= count) {
@@ -247,7 +247,7 @@ function pacer({ phases, rounds, touch, paces }) {
           const ok = pressed === !!p.inhale;
           if (ok) matched += dt;
           orb.classList.toggle('synced', ok);
-          sub.textContent = `In step ${Math.round((matched / touched) * 100)}% · breath ${round} of ${total}`;
+          sub.textContent = `In step ${Math.round((matched / touched) * 100)}%, breath ${round} of ${total}`;
         } else sub.textContent = `Breath ${round} of ${total}`;
       });
     };

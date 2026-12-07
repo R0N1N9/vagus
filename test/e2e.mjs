@@ -9,7 +9,7 @@ import { join, extname } from 'node:path';
 import assert from 'node:assert/strict';
 
 const root = new URL('..', import.meta.url).pathname;
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const server = createServer(async (req, res) => {
   const path = req.url.split('?')[0];
   try {
@@ -46,7 +46,7 @@ const shot = async (name) => shots && page.screenshot({ path: join(shots, name +
 
 try {
   await page.goto(`${base}/?fast`);
-  await page.getByText('No reading yet').waitFor();
+  await page.getByText('See where your nervous system is right now').waitFor();
   await shot('home-empty');
 
   // Check-in, with the hum measurement
@@ -129,7 +129,7 @@ try {
 
   // A routine runs its steps back to back with one rating
   await page.goto(`${base}/?fast#/`);
-  await page.getByRole('link', { name: 'Calm down now', exact: true }).click();
+  await page.locator('a[href="#/r/down"]').click();
   await page.getByRole('button', { name: 'Begin' }).click();
   await page.getByText('Step 1 of 2: Double-breath sigh').waitFor();
   await page.getByRole('button', { name: 'Start' }).click();
