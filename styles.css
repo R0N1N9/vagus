@@ -232,3 +232,21 @@ select { font: inherit; color: var(--bone); background: var(--deep); border: 1px
 .sensor details { display: grid; }
 .sensor details > * + * { margin-bottom: .9rem; }
 .sensor button.quiet { justify-self: start; }
+
+/* Help now: in the top bar of every screen, never more than one tap away. */
+.top .help-now { color: var(--night); background: var(--rose); }
+.top h1 { margin-right: auto; }
+.help-line { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 0; border-bottom: 1px solid var(--line); }
+.help-line > span:first-child { display: grid; }
+.help-line small { color: var(--mist); font-size: .8125rem; }
+.help-line .row { flex-wrap: nowrap; gap: .5rem; flex: 0 0 auto; }
+.help-line .button { min-height: 2.75rem; padding: .65rem 1.1rem; }
+.help-mine { padding: .25rem 1.1rem; border-radius: 1.5rem; background: var(--deep); border: 1px solid color-mix(in srgb, var(--rose) 40%, var(--line)); }
+.help-mine .help-line:last-child { border-bottom: 0; }
+.help-card { display: grid; gap: .75rem; padding: 1.1rem; border-radius: 1.5rem; background: var(--deep); border: 1px solid color-mix(in srgb, var(--rose) 40%, var(--line)); }
+.help-form { display: grid; gap: .9rem; margin-top: 1rem; }
+.help-form label { display: grid; gap: .35rem; color: var(--mist); font-size: .875rem; }
+.help-form input {
+  font: 1rem/1.4 var(--sans); color: var(--bone); background: rgb(236 230 216 / .06);
+  border: 1px solid var(--line); border-radius: .75rem; padding: .7rem .9rem;
+}

@@ -65,6 +65,27 @@ try {
   await page.getByText('See where your nervous system is right now').waitFor();
   await shot('home-empty');
 
+  // Help now: on every screen, with crisis lines, saved contacts and the fastest tools
+  await page.getByRole('link', { name: 'Help now' }).click();
+  await page.getByText("You don't have to carry this alone").waitFor();
+  assert.equal(await page.locator('a[href="tel:988"]').count(), 1);
+  await page.getByText('Add your own crisis line and a person to reach').click();
+  await page.getByLabel('A person you trust').fill('Sam');
+  await page.getByLabel('Their number').fill('+1 555 0100');
+  await page.getByRole('button', { name: 'Save on this device' }).click();
+  await page.locator('.help-mine a[href="tel:+15550100"]').waitFor();
+  await shot('help');
+  assert.equal(await page.locator('.help-now').isVisible(), false);
+  await page.goto(`${base}/?fast#/x/sigh`);
+  assert.equal(await page.locator('.help-now').isVisible(), true);
+
+  // A very low check-in offers Help now beside the exercises
+  await page.goto(`${base}/?fast#/checkin`);
+  for (const q of ['#q1', '#q2', '#q3', '#q4']) await page.locator(q).fill('10');
+  await page.getByRole('button', { name: 'See my level' }).click();
+  await page.locator('.help-card').waitFor();
+  await page.goto(`${base}/?fast#/`);
+
   // Check-in, with the hum measurement
   await page.getByRole('link', { name: 'Check in' }).click();
   await page.locator('#q1').fill('8');

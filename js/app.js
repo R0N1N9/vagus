@@ -2,6 +2,7 @@ import * as store from './store.js';
 import { EXERCISES, GROUPS, ROUTINES, withMic, timeHums } from './exercises.js';
 import { closeMic } from './mic.js';
 import { heart, connect, disconnect, onChange, bpmNow, hrvNow } from './heart.js';
+import * as help from './help.js';
 
 const app = document.getElementById('app');
 const fast = new URLSearchParams(location.search).has('fast'); // short goals, for testing
@@ -185,6 +186,7 @@ function checkin() {
       <section class="hero">
         ${reading(calm, 'calm level')}
         <p class="note">${ZONE[z].advice}</p>
+        ${calm < help.LOW ? help.lowCard() : ''}
         ${heart.connected ? `<p>${pulse()}${hrvNow() != null ? ` <span class="note">heart rate variability ${hrvNow()} ms over the last minute</span>` : ''}</p>` : ''}
       </section>
       <section>
@@ -268,6 +270,7 @@ function flow(def) {
           ${reading(after, 'calm level')}
           <p class="cue">${d > 0 ? `Up ${d} points from when you started.` : d === 0 ? 'No change this time. That happens, and the practice still counts.' : `Down ${-d} points. If this one doesn't suit you today, try a simpler exercise.`}</p>
           ${hr0 && hr1 ? `<p class="note">Heart rate went from ${hr0} to ${hr1} bpm.</p>` : ''}
+          ${after < help.LOW ? help.lowCard() : ''}
         </section>
         <div class="row">
           <a class="button primary" href="#/">Done</a>
@@ -327,7 +330,9 @@ function teardown() {
 function route() {
   teardown();
   const [, a, b] = location.hash.split('/');
-  if (a === 'checkin') checkin();
+  document.body.dataset.route = a || 'home';
+  if (a === 'help') help.render(app);
+  else if (a === 'checkin') checkin();
   else if (a === 'progress') progress();
   else if (a === 'x') flow(EXERCISES.find((e) => e.id === b));
   else if (a === 'r') flow(ROUTINES.find((r) => r.id === b));
@@ -335,6 +340,14 @@ function route() {
   scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
+
+// Help now sits in the top bar of every screen (except Help itself), however the screen was drawn.
+new MutationObserver(() => {
+  const top = app.querySelector('.top');
+  if (top && !top.querySelector('.help-now') && document.body.dataset.route !== 'help') {
+    top.insertAdjacentHTML('beforeend', '<a class="help-now" href="#/help">Help now</a>');
+  }
+}).observe(app, { childList: true });
 route();
 
 // Offline support once installed. Needs HTTPS (or localhost), as the microphone does.

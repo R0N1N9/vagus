@@ -78,6 +78,13 @@ It then opens full-screen and works offline.
 **Progress.** Your starting level for each of the last 14 days, this week against last week, a streak,
 and a ranking of exercises by how much each one changes your level.
 
+## Help now
+
+Every screen has **Help now** in its top bar. It opens crisis lines (988 in the US and Canada, Samaritans in the UK
+and Ireland, Lifeline in Australia, and a link to find one anywhere else), your own crisis line and a person you
+trust if you add them, and the two fastest calming tools. When a check-in or an exercise ends at a very low calm
+level, the app offers it gently beside the exercises. It works offline, and what you save stays on the device.
+
 ## Live heart rate
 
 In Chrome on Android or a computer, the home screen can connect to any Bluetooth heart rate sensor. The app then
@@ -120,3 +127,4 @@ This is not a medical device and does not replace care for anxiety, trauma, or h
 - `js/app.js` screens: home, check-in, exercise flow, progress
 - `js/heart.js` Bluetooth heart rate sensors
 - `js/store.js` local storage, streaks, trends
+- `js/help.js` Help now: crisis lines, your saved contacts, fastest calming tools
